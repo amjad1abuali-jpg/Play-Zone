@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "Play Zone",
+    "slug": "play-zone",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#0b0f1a"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0b0f1a"
+      }
+    },
+    "plugins": [
+      "expo-asset",
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Sport Zone needs access to your photo library to set your profile picture.",
+          "cameraPermission": "Sport Zone needs camera access to take a profile photo."
+        }
+      ],
+      "@react-native-community/datetimepicker"
+    ]
+  }
+}

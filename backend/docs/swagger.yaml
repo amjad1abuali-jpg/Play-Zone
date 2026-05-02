@@ -1,0 +1,407 @@
+openapi: 3.0.3
+info:
+  title: Sports Courts & Facilities Booking API
+  description: |
+    All-in-One Sports Booking Platform API for Jordan.
+    - Players use the mobile app to discover and book courts.  
+    - Owners manage facilities via the web portal.  
+    - Admins manage the platform content.
+  version: "1.0"
+  contact:
+    name: Amjad Abu ali
+servers:
+  - url: http://localhost:5000
+    description: Local development
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        role: { type: string, enum: [player, owner, admin] }
+        phone: { type: string }
+        city: { type: string }
+        createdAt: { type: string }
+    Facility:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        city: { type: string }
+        area: { type: string }
+        address: { type: string }
+        sportsSupported: { type: array, items: { type: string } }
+        amenities: { type: array, items: { type: string } }
+        paymentMethods: { type: array, items: { type: string } }
+        ratingAvg: { type: number }
+        priceFrom: { type: number }
+        isApproved: { type: boolean }
+    Booking:
+      type: object
+      properties:
+        id: { type: string }
+        courtId: { type: string }
+        facilityId: { type: string }
+        date: { type: string, example: "2026-03-10" }
+        startTime: { type: string, example: "18:00" }
+        endTime: { type: string, example: "19:00" }
+        totalPrice: { type: number }
+        paymentMethod: { type: string, enum: [cash, visa, deposit] }
+        status: { type: string, enum: [pending, confirmed, cancelled, completed, no-show] }
+
+security:
+  - BearerAuth: []
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Health check
+      security: []
+      responses:
+        "200":
+          description: OK
+
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register new user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, example: "Mohammed Nasser" }
+                email: { type: string, example: "player@example.com" }
+                password: { type: string, example: "Password@123" }
+                role: { type: string, enum: [player, owner], default: player }
+                phone: { type: string, example: "+962795123456" }
+                city: { type: string, example: "Amman" }
+      responses:
+        "201":
+          description: Registered successfully
+        "409":
+          description: Email already registered
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        "200":
+          description: Login successful, returns JWT token
+        "401":
+          description: Invalid credentials
+
+  /api/auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Request password reset
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string }
+      responses:
+        "200":
+          description: Reset email sent (mock)
+
+  /api/sports:
+    get:
+      tags: [Sports]
+      summary: List all sports categories
+      security: []
+      responses:
+        "200":
+          description: List of sports
+
+  /api/facilities:
+    get:
+      tags: [Facilities]
+      summary: List facilities with optional filters
+      security: []
+      parameters:
+        - in: query
+          name: sport
+          schema: { type: string }
+        - in: query
+          name: city
+          schema: { type: string }
+        - in: query
+          name: area
+          schema: { type: string }
+        - in: query
+          name: ratingMin
+          schema: { type: number }
+        - in: query
+          name: priceMax
+          schema: { type: number }
+        - in: query
+          name: amenities
+          schema: { type: string, description: "Comma separated" }
+        - in: query
+          name: sort
+          schema: { type: string, enum: [rating, price] }
+        - in: query
+          name: page
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Paginated facility list
+    post:
+      tags: [Facilities]
+      summary: Create facility (Owner/Admin)
+      responses:
+        "201":
+          description: Facility created
+
+  /api/facilities/{id}:
+    get:
+      tags: [Facilities]
+      summary: Get facility details
+      security: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Facility details
+
+  /api/facilities/{id}/availability:
+    get:
+      tags: [Facilities]
+      summary: Get court availability for a date
+      security: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: query
+          name: date
+          required: true
+          schema: { type: string, example: "2026-03-10" }
+      responses:
+        "200":
+          description: Availability by court
+
+  /api/bookings:
+    post:
+      tags: [Bookings]
+      summary: Create booking (Player only, atomic double-booking check)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [courtId, facilityId, date, startTime, endTime, paymentMethod]
+              properties:
+                courtId: { type: string }
+                facilityId: { type: string }
+                date: { type: string, example: "2026-03-10" }
+                startTime: { type: string, example: "18:00" }
+                endTime: { type: string, example: "19:00" }
+                paymentMethod: { type: string, enum: [cash, visa, deposit] }
+      responses:
+        "201":
+          description: Booking confirmed
+        "409":
+          description: Slot already taken
+
+  /api/bookings/my:
+    get:
+      tags: [Bookings]
+      summary: Get my bookings (Player)
+      responses:
+        "200":
+          description: List of player bookings
+
+  /api/bookings/{id}/cancel:
+    patch:
+      tags: [Bookings]
+      summary: Cancel booking
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Booking cancelled
+
+  /api/facilities/{facilityId}/reviews:
+    get:
+      tags: [Reviews]
+      summary: Get reviews for a facility
+      security: []
+      parameters:
+        - in: path
+          name: facilityId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: List of reviews
+    post:
+      tags: [Reviews]
+      summary: Submit review (Player, after completed booking)
+      parameters:
+        - in: path
+          name: facilityId
+          required: true
+          schema: { type: string }
+      responses:
+        "201":
+          description: Review submitted
+
+  /api/stores:
+    get:
+      tags: [Stores]
+      summary: List sports stores
+      security: []
+      parameters:
+        - in: query
+          name: city
+          schema: { type: string }
+        - in: query
+          name: area
+          schema: { type: string }
+        - in: query
+          name: category
+          schema: { type: string }
+      responses:
+        "200":
+          description: List of sports stores
+
+  /api/team-posts:
+    get:
+      tags: [Team Matching]
+      summary: List team "Need Players" posts
+      security: []
+      responses:
+        "200":
+          description: List of team posts
+    post:
+      tags: [Team Matching]
+      summary: Create a team post (Player)
+      responses:
+        "201":
+          description: Post created
+
+  /api/team-posts/{id}/join-request:
+    post:
+      tags: [Team Matching]
+      summary: Request to join a team
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "201":
+          description: Join request submitted
+
+  /api/chats:
+    get:
+      tags: [Chat]
+      summary: Get my chats
+      responses:
+        "200":
+          description: List of chats
+
+  /api/chats/{chatId}/messages:
+    get:
+      tags: [Chat]
+      summary: Get chat messages
+      parameters:
+        - in: path
+          name: chatId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Messages list
+    post:
+      tags: [Chat]
+      summary: Send a message
+      parameters:
+        - in: path
+          name: chatId
+          required: true
+          schema: { type: string }
+      responses:
+        "201":
+          description: Message sent
+
+  /api/owner/analytics/{facilityId}:
+    get:
+      tags: [Owner]
+      summary: Owner analytics for a facility
+      parameters:
+        - in: path
+          name: facilityId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Analytics data
+
+  /api/admin/owners:
+    get:
+      tags: [Admin]
+      summary: List all owners
+      responses:
+        "200":
+          description: Owners list
+
+  /api/admin/facilities:
+    get:
+      tags: [Admin]
+      summary: List all facilities (including unapproved)
+      responses:
+        "200":
+          description: All facilities
+
+  /api/admin/facilities/{id}:
+    patch:
+      tags: [Admin]
+      summary: Approve/reject/feature a facility
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Facility updated
